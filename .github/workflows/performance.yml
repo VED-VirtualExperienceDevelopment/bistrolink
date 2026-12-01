@@ -105,7 +105,7 @@ jobs:
 
       # ── k6 ──────────────────────────────────────────────────────────────
       - name: Instalar k6
-        uses: grafana/setup-k6-action@43b9fc21641a76002687994433dd586f56e791b1 # v1.2.2
+        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
 
       # BL-607: el resultado de cada caso sale del código de salida de k6
       # (0 = umbrales cumplidos, 99 = algún umbral no se cumplió, otro =
