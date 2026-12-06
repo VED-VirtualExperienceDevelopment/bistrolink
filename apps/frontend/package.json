@@ -17,7 +17,7 @@
     "@grafana/faro-web-sdk": "^2.13.0",
     "@mercadopago/sdk-react": "^1.0.7",
     "@types/dompurify": "^3.2.0",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.1",
     "jspdf": "^4.2.1",
     "keycloak-js": "^25.0.2",
     "konva": "^9.3.14",
