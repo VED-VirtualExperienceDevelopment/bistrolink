@@ -49,7 +49,7 @@
       "multer": "2.5.0"
     },
     "adm-zip": "0.6.1",
-    "engine.io": "6.6.11",
+    "engine.io": "6.6.13",
     "lodash": "4.18.1",
     "postcss": "8.5.32",
     "effect": "3.22.1",
