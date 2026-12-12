@@ -417,3 +417,24 @@ CVE-2026-114940 exp:2026-12-19
 CVE-2026-114941 exp:2026-12-19
 
 CVE-2026-114942 exp:2026-12-19
+# CVE-2026-136270 (HIGH) — glibc, glibc-common y glibc-langpack-en 2.34-275.el9_8
+
+# del SO base de la imagen oficial de Keycloak (quay.io/keycloak/keycloak:26.7.2,
+
+# Red Hat UBI 9.8). Publicada el 08/12/2026; el parche (2.34-290.el9_9.2) es de
+
+# RHEL 9.9 y Keycloak todavía no publicó una imagen sobre esa versión. La imagen no
+
+# trae gestor de paquetes para actualizar glibc. No aplica en la práctica: es una
+
+# escalada de privilegios local que necesita ejecutar programas setuid con la
+
+# variable OUTPUT_CHARSET controlada; el contenedor corre como el usuario 1000,
+
+# Keycloak no ejecuta programas setuid y nadie tiene consola dentro del contenedor.
+
+# Agregada el 12/12/2026 (BL-629). Vence en un mes para que se revise sí o sí.
+
+# Quitar cuando Keycloak publique una imagen con glibc >= 2.34-290.el9_9.2.
+
+CVE-2026-136270 exp:2027-01-12
