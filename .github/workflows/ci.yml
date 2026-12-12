@@ -693,7 +693,7 @@ jobs:
       # analiza contra SonarQube Cloud. Versión fija: se sube a propósito,
       # revisando las notas de la versión.
       - name: SonarCloud
-        uses: SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8.4.0
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
@@ -750,7 +750,7 @@ jobs:
       # públicos. Fijada por SHA, como las demás actions de terceros.
       - name: Revisión de dependencias del PR
         if: github.event_name == 'pull_request'
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
 
@@ -2420,7 +2420,7 @@ jobs:
         id: token_bot
         if: ${{ !contains(github.ref_name, '-') }}
         continue-on-error: true
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
