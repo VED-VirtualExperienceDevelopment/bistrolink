@@ -280,13 +280,15 @@ export class AprovisionamientoService {
     dto: AprovisionarEstablecimientoDto,
     tenantId: string,
   ): Promise<void> {
-    for (const { username } of [dto.admin, dto.cocina]) {
-      const usuario = await this.keycloakAdmin.findUserByUsername(username);
-      if (usuario?.attributes?.tenant_id?.[0] !== tenantId) {
-        throw new ConflictException(
-          'Ya existe un establecimiento con ese RUT. Para sumarle usuarios, su Administrador los crea desde Usuarios.',
-        );
-      }
+    const usuarios = await Promise.all(
+      [dto.admin, dto.cocina].map(({ username }) =>
+        this.keycloakAdmin.findUserByUsername(username),
+      ),
+    );
+    if (usuarios.some((u) => u?.attributes?.tenant_id?.[0] !== tenantId)) {
+      throw new ConflictException(
+        'Ya existe un establecimiento con ese RUT. Para sumarle usuarios, su Administrador los crea desde Usuarios.',
+      );
     }
   }
 
