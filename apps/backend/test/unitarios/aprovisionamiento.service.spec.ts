@@ -72,7 +72,7 @@ describe('AprovisionamientoService (BL-163)', () => {
   let auditLog: { registrar: jest.Mock };
 
   // Estado de la "base" de cada test: qué existe antes del alta.
-  let tenantPorRut: { id: string } | null;
+  let tenantPorRut: { id: string; altaCompletadaEn?: Date | null } | null;
   let tenantPorId: { rut: string } | null;
   let restauranteExistente: { id: string } | null;
 
@@ -512,6 +512,97 @@ describe('AprovisionamientoService (BL-163)', () => {
 
       expect(resultado.tenantId).toBe(TENANT_ID);
       expect(tx.tenant.create).not.toHaveBeenCalled();
+    });
+  });
+
+  // BL-624: repetir el alta con el mismo RUT y otros usuarios creaba un
+  // segundo Administrador y una segunda cuenta Cocina.
+  describe('alta repetida de un establecimiento completo (BL-624)', () => {
+    const delEstablecimiento =
+      (usernames: string[]) => async (username: string) =>
+        usernames.includes(username)
+          ? {
+              id: `kc-${username}`,
+              username,
+              email: `${username}@ya.existente`,
+              firstName: 'Nombre',
+              lastName: 'Apellido',
+              attributes: { tenant_id: [TENANT_ID] },
+            }
+          : null;
+
+    beforeEach(() => {
+      tenantPorRut = {
+        id: TENANT_ID,
+        altaCompletadaEn: new Date('2026-11-20'),
+      };
+      tenantPorId = { rut: RUT };
+      restauranteExistente = { id: RESTAURANTE_ID };
+    });
+
+    it('[TC-U-713] BL-624: con otros usernames responde 409 y no crea usuarios ni escribe en la base', async () => {
+      keycloakAdmin.findUserByUsername.mockImplementation(
+        delEstablecimiento(['prueba-admin', 'prueba-cocina']),
+      );
+      const sinTenantId = dtoBase({
+        admin: { ...dtoBase().admin, username: 'otro-admin' },
+        cocina: { username: 'otra-cocina' },
+      });
+      delete sinTenantId.tenantId;
+
+      await expect(aprovisionar(sinTenantId)).rejects.toThrow(
+        'Ya existe un establecimiento con ese RUT',
+      );
+      expect(keycloakAdmin.createUser).not.toHaveBeenCalled();
+      expect(keycloakAdmin.assignRealmRole).not.toHaveBeenCalled();
+      expect(tx.tenant.create).not.toHaveBeenCalled();
+      expect(tx.mesa.upsert).not.toHaveBeenCalled();
+      expect(tx.usuario.upsert).not.toHaveBeenCalled();
+      expect(auditLog.registrar).not.toHaveBeenCalled();
+    });
+
+    it('[TC-U-714] BL-624: alcanza con que uno de los dos sea nuevo, o de otro establecimiento, para rechazarlo', async () => {
+      keycloakAdmin.findUserByUsername.mockImplementation(
+        delEstablecimiento(['prueba-admin']),
+      );
+      await expect(aprovisionar()).rejects.toThrow(ConflictException);
+
+      keycloakAdmin.findUserByUsername.mockImplementation(async (username) => ({
+        id: `kc-${username}`,
+        username,
+        attributes: { tenant_id: [OTRO_TENANT_ID] },
+      }));
+      await expect(aprovisionar()).rejects.toThrow(ConflictException);
+      expect(keycloakAdmin.createUser).not.toHaveBeenCalled();
+    });
+
+    it('[TC-U-715] BL-624: con los mismos usuarios sigue siendo idempotente (no crea nada ni cambia contraseñas)', async () => {
+      keycloakAdmin.findUserByUsername.mockImplementation(
+        delEstablecimiento(['prueba-admin', 'prueba-cocina']),
+      );
+
+      const resultado = await aprovisionar();
+
+      expect(keycloakAdmin.createUser).not.toHaveBeenCalled();
+      expect(resultado.usuarios.every((u) => !u.creado)).toBe(true);
+      expect(resultado.usuarios.some((u) => u.passwordGenerada)).toBe(false);
+    });
+
+    it('[TC-U-716] BL-624: un alta incompleta se puede reintentar y crea el usuario que falta', async () => {
+      tenantPorRut = { id: TENANT_ID, altaCompletadaEn: null };
+      keycloakAdmin.findUserByUsername.mockImplementation(
+        delEstablecimiento(['prueba-admin']),
+      );
+
+      const resultado = await aprovisionar();
+
+      expect(keycloakAdmin.createUser).toHaveBeenCalledTimes(1);
+      expect(keycloakAdmin.createUser).toHaveBeenCalledWith(
+        expect.objectContaining({ username: 'prueba-cocina' }),
+      );
+      expect(resultado.usuarios.find((u) => u.rol === 'COCINA')?.creado).toBe(
+        true,
+      );
     });
   });
 

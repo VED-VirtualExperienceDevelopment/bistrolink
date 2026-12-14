@@ -125,8 +125,14 @@ export class AprovisionamientoService {
     this.validarUsernames(dto);
     const creadoPor = await this.nombreDelActor(actor);
 
-    const tenantId =
-      dto.tenantId ?? (await this.buscarTenantPorRut(dto.rut)) ?? randomUUID();
+    // BL-624: un establecimiento con el alta completa no suma usuarios por
+    // acá. El reintento sigue sirviendo para un alta incompleta (BL-410).
+    const previo = await this.buscarTenantPorRut(dto.rut);
+    if (previo?.altaCompletadaEn) {
+      await this.rechazarSiSumaUsuarios(dto, previo.id);
+    }
+
+    const tenantId = dto.tenantId ?? previo?.id ?? randomUUID();
 
     const datos = await this.tenantPrisma
       .runInTenantContext(tenantId, (tx) =>
@@ -249,12 +255,39 @@ export class AprovisionamientoService {
    * por RUT ve todos los tenants. runInTenantContext exige un tenantId: se
    * usa uno provisorio que no corresponde a ningún dato.
    */
-  private async buscarTenantPorRut(rut: string): Promise<string | undefined> {
-    const tenant = await this.tenantPrisma.runInTenantContext(
-      randomUUID(),
-      (tx) => tx.tenant.findUnique({ where: { rut }, select: { id: true } }),
+  private async buscarTenantPorRut(
+    rut: string,
+  ): Promise<{ id: string; altaCompletadaEn: Date | null } | null> {
+    return this.tenantPrisma.runInTenantContext(randomUUID(), (tx) =>
+      tx.tenant.findUnique({
+        where: { rut },
+        select: { id: true, altaCompletadaEn: true },
+      }),
     );
-    return tenant?.id;
+  }
+
+  /**
+   * BL-624 (HU-027): repetir el alta de un establecimiento completo con otros
+   * usernames creaba un segundo Administrador y una segunda cuenta Cocina.
+   *
+   * Con el alta completa solo se acepta repetirla con los mismos usuarios,
+   * que ya son de este establecimiento: no crea nada ni cambia contraseñas
+   * (el script de aprovisionamiento depende de eso). Si algún username no es
+   * de este establecimiento, 409 antes de escribir nada. Los usuarios nuevos
+   * se crean desde Usuarios (HU-013), con el Administrador del local.
+   */
+  private async rechazarSiSumaUsuarios(
+    dto: AprovisionarEstablecimientoDto,
+    tenantId: string,
+  ): Promise<void> {
+    for (const { username } of [dto.admin, dto.cocina]) {
+      const usuario = await this.keycloakAdmin.findUserByUsername(username);
+      if (usuario?.attributes?.tenant_id?.[0] !== tenantId) {
+        throw new ConflictException(
+          'Ya existe un establecimiento con ese RUT. Para sumarle usuarios, su Administrador los crea desde Usuarios.',
+        );
+      }
+    }
   }
 
   private async asegurarDatosDelEstablecimiento(
