@@ -27,9 +27,9 @@
     "evaluar-complementos": "ts-node scripts/evaluar-reglas-complemento.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1187.0",
-    "@aws-sdk/s3-presigned-post": "^3.1187.0",
-    "@aws-sdk/s3-request-presigner": "^3.1187.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-presigned-post": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "@nestjs/common": "^11.2.12",
     "@nestjs/core": "^11.2.12",
     "@nestjs/passport": "^11.0.5",
@@ -58,7 +58,7 @@
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.1",
-    "sharp": "0.35.6",
+    "sharp": "^0.35.6",
     "socket.io": "4.8.4"
   },
   "devDependencies": {
