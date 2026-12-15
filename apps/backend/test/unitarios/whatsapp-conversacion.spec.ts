@@ -8,6 +8,7 @@ import {
 import {
   ESTADO_INICIAL,
   formatearPesos,
+  LARGO_MAXIMO_MENSAJE,
   LINEAS_MAXIMAS,
   leerPlato,
   normalizarTexto,
@@ -18,6 +19,7 @@ import {
   type CartaParaElBot,
   type EstadoConversacion,
 } from '../../src/whatsapp/conversacion';
+import { emojiDelPlato } from '../../src/whatsapp/emoji-del-plato';
 import {
   leerMensajeEntrante,
   telefonoParaLog,
@@ -293,8 +295,8 @@ describe('WhatsApp: conversación del pedido para retirar (HU-010, BL-112)', () 
     expect(partes.join('\n').split('\n')).toHaveLength(50);
 
     const textoDeLaCarta = textoCarta(carta()).join('\n');
-    expect(textoDeLaCarta).toContain('1. Milanesa · $ 350');
-    expect(textoDeLaCarta).toContain('2. Flan · $ 120,50');
+    expect(textoDeLaCarta).toContain('1. 🥩 Milanesa · $ 350');
+    expect(textoDeLaCarta).toContain('2. 🍮 Flan · $ 120,50');
   });
 
   it('[TC-U-673] la carta para WhatsApp: instrucciones arriba, categorías en negrita y sin los agotados, con la numeración de la carta completa', () => {
@@ -314,7 +316,7 @@ describe('WhatsApp: conversación del pedido para retirar (HU-010, BL-112)', () 
     expect(lineas).not.toContain('*POSTRES*');
     expect(lineas.join('\n')).not.toContain('Flan');
     // El Agua sigue siendo el 3: la numeración no se corre.
-    expect(lineas).toContain('3. Agua · $ 90');
+    expect(lineas).toContain('3. 💧 Agua · $ 90');
     expect(lineas[lineas.length - 1]).toBe(
       'Cuando termines, mandá *0*. Para ver la carta otra vez: *menu*.',
     );
@@ -331,6 +333,84 @@ describe('WhatsApp: conversación del pedido para retirar (HU-010, BL-112)', () 
     ]);
   });
 
+  it('[TC-U-717] BL-631: el emoji del plato sale de su nombre o, si no, de su categoría; sin coincidencia no hay emoji', () => {
+    // Por el nombre, sin importar mayúsculas, tildes ni plurales.
+    expect(emojiDelPlato('Pizza muzzarella', 'Platos')).toBe('🍕');
+    expect(emojiDelPlato('Ñoquis a la crema', 'Platos')).toBe('🍝');
+    expect(emojiDelPlato('noquis', 'Platos')).toBe('🍝');
+    expect(emojiDelPlato('ÑOQUIS', 'Platos')).toBe('🍝');
+    expect(emojiDelPlato('Ravioles de verdura', 'Platos')).toBe('🍝');
+    expect(emojiDelPlato('Café con leche', 'Bebidas')).toBe('☕');
+    expect(emojiDelPlato('Coca-Cola 500 ml', 'Bebidas')).toBe('🥤');
+    expect(emojiDelPlato('Agua con gas', 'Bebidas')).toBe('💧');
+    expect(emojiDelPlato('Cerveza 1 litro', 'Bebidas')).toBe('🍺');
+    // Gana la palabra que aparece primero en el nombre...
+    expect(emojiDelPlato('Hamburguesa con papas fritas', 'Platos')).toBe('🍔');
+    expect(emojiDelPlato('Milanesa a la napolitana', 'Platos')).toBe('🥩');
+    // ...y, si dos empiezan en la misma, la más larga.
+    expect(emojiDelPlato('Papas fritas', 'Minutas')).toBe('🍟');
+    expect(emojiDelPlato('Puré de papas', 'Minutas')).toBe('🥔');
+    expect(emojiDelPlato('Papas', 'Minutas')).toBe('🥔');
+    expect(emojiDelPlato('Ensalada de frutas', 'Postres')).toBe('🍓');
+    expect(emojiDelPlato('Ensalada César', 'Entradas')).toBe('🥗');
+    // Palabras enteras: «tomate» no es «mate» ni «pancho» es «pan».
+    expect(emojiDelPlato('Tomate relleno', 'Entradas')).toBeNull();
+    expect(emojiDelPlato('Pancho', 'Minutas')).toBe('🌭');
+    // Si el nombre no dice nada, la categoría.
+    expect(emojiDelPlato('Napolitana', 'Pizzas')).toBe('🍕');
+    expect(emojiDelPlato('Patricia', 'Cervezas')).toBe('🍺');
+    expect(emojiDelPlato('Especial de la casa', 'Bebidas')).toBe('🥤');
+    // Ni el nombre ni la categoría: sin emoji.
+    expect(
+      emojiDelPlato('Especial de la casa', 'Platos principales'),
+    ).toBeNull();
+    expect(emojiDelPlato('', '')).toBeNull();
+  });
+
+  it('[TC-U-718] BL-631: en la carta el emoji va entre el número y el nombre, los números no cambian y el resumen sigue sin emojis', () => {
+    const conEmojis = carta({
+      items: [
+        { ...carta().items[0] },
+        {
+          ...carta().items[1],
+          nombre: 'Especial de la casa',
+          categoria: 'Platos',
+        },
+        { ...carta().items[2], disponible: true },
+      ],
+    });
+    const lineas = textoCarta(conEmojis).join('\n').split('\n');
+    expect(lineas).toContain('1. 🥩 Milanesa · $ 350');
+    // Sin coincidencia, la línea queda como antes.
+    expect(lineas).toContain('2. Especial de la casa · $ 120,50');
+    expect(lineas).toContain('3. 💧 Agua · $ 90');
+
+    // Pedir sigue igual: «1 x2» es la milanesa y el resumen no lleva emoji.
+    const agregado = responder(ACEPTADO, '1 x2', conEmojis);
+    expect(agregado.mensajes.join('\n')).toContain('2 × Milanesa');
+    expect(agregado.mensajes.join('\n')).not.toContain('🥩');
+    const resumen = responder(agregado.estado, '0', conEmojis).mensajes.join(
+      '\n',
+    );
+    expect(resumen).toContain('Milanesa');
+    expect(resumen).not.toContain('🥩');
+
+    // Una carta larga con emojis se parte sin pasar el largo máximo.
+    const larga = carta({
+      items: Array.from({ length: 300 }, (_, i) => ({
+        id: `aaaaaaaa-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        nombre: `Pizza número ${i + 1}`,
+        precio: '450.00',
+        disponible: true,
+        categoria: 'Pizzas',
+      })),
+    });
+    const partes = textoCarta(larga);
+    expect(partes.length).toBeGreaterThan(1);
+    expect(partes.every((p) => p.length <= LARGO_MAXIMO_MENSAJE)).toBe(true);
+    expect(partes.join('\n')).toContain('300. 🍕 Pizza número 300 · $ 450');
+  });
+
   it('[TC-U-655] primero el aviso de privacidad: aunque el primer mensaje sea «1», no se acepta sin haberlo mostrado', () => {
     const primero = responder(ESTADO_INICIAL, '1', carta());
     expect(primero.estado).toEqual({
@@ -344,7 +424,7 @@ describe('WhatsApp: conversación del pedido para retirar (HU-010, BL-112)', () 
 
     const acepta = responder(primero.estado, 'Sí', carta());
     expect(acepta.estado).toEqual(ACEPTADO);
-    expect(acepta.mensajes.join('\n')).toContain('1. Milanesa');
+    expect(acepta.mensajes.join('\n')).toContain('1. 🥩 Milanesa');
 
     const noAcepta = responder(primero.estado, '2', carta());
     expect(noAcepta.estado).toEqual(ESTADO_INICIAL);
