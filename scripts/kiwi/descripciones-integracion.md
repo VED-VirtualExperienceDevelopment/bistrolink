@@ -61,6 +61,7 @@
 | 1.54    | 22/11/2026 | Se borran los bloques de TC-I-245 y 246, ya cargados en Kiwi. TC-I-247: avisos por WhatsApp de pago aprobado y pedido listo (BL-604), para cargar con el script antes de mergear el PR.                                                   |
 | 1.55    | 22/11/2026 | Se borra el bloque de TC-I-247, ya cargado en Kiwi. TC-I-248: número del bot de WhatsApp en Configuración y enlace del menú para retirar (BL-613), para cargar con el script antes de mergear el PR.                                      |
 | 1.56    | 24/11/2026 | Se borra el bloque de TC-I-248, ya cargado en Kiwi. TC-I-249: al cambiar el rol de un usuario, Keycloak le quita el anterior (BL-615), para cargar con el script antes de mergear el PR.                                                  |
+| 1.57    | 14/12/2026 | Se borra el bloque de TC-I-249, ya cargado en Kiwi. TC-I-250: repetir el alta de un establecimiento con el mismo RUT no suma usuarios (BL-624), para cargar con el script antes de mergear el PR.                                         |
 
 Texto del campo de descripción de cada caso TC-I en Kiwi. Lo carga
 `cargar-casos-integracion.mjs --descripciones`: cada bloque `## TC-I-NNN`
@@ -72,22 +73,22 @@ esperado`, igual que los casos cargados a mano desde TC-I-029.
 
 ## Casos para cargar
 
-## TC-I-249
+## TC-I-250
 
 ### Precondición
 
-Keycloak y base reales. Sesión de `admin-test` (Administrador del tenant A).
+Keycloak y base reales. Usuario de plataforma de la corrida. Un establecimiento dado de alta en el `beforeAll`, con el alta completa (Administrador y Cocina).
 
 ### Pasos
 
-1. Crear un usuario con rol Administrador en el restaurante del tenant A (`POST /usuarios`).
-2. Leer sus roles de realm en Keycloak.
-3. Cambiarle el rol a Mozo (`PATCH /usuarios/:id`) y volver a leer los roles.
-4. Cambiarle el rol de nuevo a Administrador y volver a leer los roles.
+1. Repetir el alta (`POST /plataforma/establecimientos`) con el mismo RUT y otros usernames de Administrador y Cocina.
+2. Buscar esos usernames en Keycloak.
+3. Repetir el alta con los mismos datos del alta original.
+4. Contar las filas de `usuario` del establecimiento, antes y después.
 
 ### Resultado esperado
 
-1. 201.
-2. Tiene `ADMIN`.
-3. 200 con `rol: "MOZO"`. En Keycloak tiene `MOZO` y ya no `ADMIN`; los roles que no son del local (`default-roles-bistrolink`) siguen.
-4. 200. En Keycloak tiene `ADMIN` y ya no `MOZO`.
+1. 409 con «Ya existe un establecimiento con ese RUT».
+2. No existen: no se creó ningún usuario.
+3. 201 con el mismo `tenantId`; ningún usuario creado y ninguna contraseña generada.
+4. La misma cantidad: no se sumó ningún Administrador.
