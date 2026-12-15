@@ -58,6 +58,10 @@ const PASSWORD_PLATAFORMA = `Plataforma-${SUFIJO}`;
 const ADMIN = `e2e-g-admin-${SUFIJO}`;
 const COCINA = `e2e-g-cocina-${SUFIJO}`;
 const ADMIN_AGREGADO = `e2e-g-admin2-${SUFIJO}`;
+// BL-624: usernames de un alta repetida con el mismo RUT (no se tienen que
+// crear).
+const ADMIN_DUPLICADO = `e2e-g-admin-dup-${SUFIJO}`;
+const COCINA_DUPLICADA = `e2e-g-cocina-dup-${SUFIJO}`;
 // Contraseña definitiva para pedir tokens de Admin y Cocina (las del alta
 // son temporales).
 const CLAVE_TEST = `Clave-${SUFIJO}`;
@@ -146,7 +150,14 @@ describe('Gestión de establecimientos por la plataforma (BL-404) - e2e', () => 
         .findUnique({ where: { rut: RUT }, select: { id: true } })
         .then((t) => t?.id)
         .catch(() => undefined));
-    const usernames = [USUARIO_PLATAFORMA, ADMIN, COCINA, ADMIN_AGREGADO];
+    const usernames = [
+      USUARIO_PLATAFORMA,
+      ADMIN,
+      COCINA,
+      ADMIN_AGREGADO,
+      ADMIN_DUPLICADO,
+      COCINA_DUPLICADA,
+    ];
     for (const username of usernames) {
       await borrarUsuarioKeycloak(username).catch(() => undefined);
     }
@@ -417,6 +428,49 @@ describe('Gestión de establecimientos por la plataforma (BL-404) - e2e', () => 
       );
       expect(fila).toEqual(expect.objectContaining({ tenantId, rol: 'ADMIN' }));
       expect(await tenantIdEnKeycloak(ADMIN_AGREGADO)).toBe(tenantId);
+    },
+  );
+
+  itConPlataforma(
+    '[TC-I-250] Plataforma: repetir el alta con el mismo RUT y otros usuarios da 409 sin crearlos; con los mismos usuarios no crea nada (BL-624)',
+    async () => {
+      const filasAntes = await enTenant(tenantId, (tx) =>
+        tx.usuario.count({ where: { tenantId } }),
+      );
+
+      const res = await comoPlataforma(api().post(RUTA))
+        .send({
+          ...ALTA,
+          admin: {
+            ...ALTA.admin,
+            username: ADMIN_DUPLICADO,
+            email: `${ADMIN_DUPLICADO}@prueba.bistrolink.local`,
+          },
+          cocina: { username: COCINA_DUPLICADA },
+        })
+        .expect(409);
+      expect(res.body.message).toContain(
+        'Ya existe un establecimiento con ese RUT',
+      );
+      expect(await buscarUsuarioKeycloak(ADMIN_DUPLICADO)).toBeUndefined();
+      expect(await buscarUsuarioKeycloak(COCINA_DUPLICADA)).toBeUndefined();
+
+      // Los mismos usuarios del alta: idempotente, sin contraseñas nuevas.
+      const repetida = await comoPlataforma(api().post(RUTA))
+        .send(ALTA)
+        .expect(201);
+      expect(repetida.body.tenantId).toBe(tenantId);
+      expect(
+        repetida.body.usuarios.every(
+          (u: { creado: boolean; passwordGenerada?: string }) =>
+            !u.creado && !u.passwordGenerada,
+        ),
+      ).toBe(true);
+
+      const filasDespues = await enTenant(tenantId, (tx) =>
+        tx.usuario.count({ where: { tenantId } }),
+      );
+      expect(filasDespues).toBe(filasAntes);
     },
   );
 
