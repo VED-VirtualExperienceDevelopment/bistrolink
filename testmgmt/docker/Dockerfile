@@ -1,4 +1,4 @@
-# Extiende la imagen oficial de Kiwi TCMS con cuatro overrides:
+# Extiende la imagen oficial de Kiwi TCMS con cinco overrides:
 #  1. local_settings.py — SECURE_PROXY_SSL_HEADER (buena práctica Django
 #     estándar, aunque terminó no siendo la causa del loop).
 #  2. nginx.conf — la causa REAL del loop de redirects: el nginx interno
@@ -16,6 +16,8 @@
 #     limpieza de datos obsoletos) antes de arrancar el server real.
 #  4. uwsgi.conf — cantidad fija de procesos de uWSGI (ver el RUN sed más
 #     abajo), en lugar de uno por CPU.
+#  5. Django 6.1.4 — parche de seguridad mientras la imagen oficial siga
+#     con 6.1.3 (ver el RUN pip más abajo).
 #
 # NOTA: el paso de copiar local_settings.py vive en un .py aparte
 # (apply_local_settings.py) en vez de python inline en este RUN, porque
@@ -29,6 +31,18 @@ COPY nginx.conf /Kiwi/etc/nginx.conf
 COPY apply_local_settings.py /tmp/apply_local_settings.py
 
 RUN python3 /tmp/apply_local_settings.py
+
+# Parche de seguridad de Django. La imagen oficial (Kiwi TCMS 17.1) trae
+# Django 6.1.3, afectado por CVE-2026-132092 (CRITICAL, inyección SQL en
+# los lookups range e in) y CVE-2026-124827 (HIGH, RasterField), entre
+# otras corregidas en 6.1.4 (02/12/2026). Es un parche de la misma línea,
+# sin cambios de API. Corre como el usuario 1001, dueño de /venv en la
+# imagen oficial (python3 es el de /venv por el PATH de la imagen). El
+# assert hace fallar el build si la versión instalada no es la esperada.
+# Kiwi ya fijó Django 6.1.4 en su código: sacar este bloque cuando
+# publique una imagen con esa versión.
+RUN python3 -m pip install --no-cache-dir "Django==6.1.4" \
+    && python3 -c "import django; assert django.get_version() == '6.1.4', django.get_version()"
 
 # La imagen base ya corre como USER 1001 (no-root) llegado este punto.
 # COPY deja el archivo con dueño root por default, así que ese usuario no
