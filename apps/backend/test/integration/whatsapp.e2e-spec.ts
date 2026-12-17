@@ -239,7 +239,8 @@ describe('HU-010 (BL-112): bot de pedidos por WhatsApp', () => {
       }),
     );
     const numero = new RegExp(
-      String.raw`^(\d+)\. ${item.nombre.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')} · `,
+      // BL-631: entre el número y el nombre puede ir el emoji del plato.
+      String.raw`^(\d+)\. (?:\S+ )?${item.nombre.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')} · `,
       'm',
     ).exec(carta)?.[1];
     expect(numero).toBeDefined();

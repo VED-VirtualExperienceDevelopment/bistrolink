@@ -1259,6 +1259,13 @@ const DATOS_INTEGRACION = {
     priority: "P1",
     tags: ["seguridad", "roles"],
   }),
+  // BL-624: repetir el alta con el mismo RUT no suma usuarios.
+  250: plataforma("BL-624", {
+    requirement: "HU-027",
+    category: "Funcional",
+    priority: "P2",
+    tags: ["HU-027", "integridad-datos"],
+  }),
 };
 /**
  * BL-435: datos de los E2E TC-E-017 en adelante, con los criterios de

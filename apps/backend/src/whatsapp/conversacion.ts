@@ -24,6 +24,7 @@
  */
 
 import { CANTIDAD_MAXIMA_POR_ITEM } from '../pedidos/dto/crear-pedido.dto';
+import { emojiDelPlato } from './emoji-del-plato';
 
 export type PasoConversacion =
   'INICIO' | 'PRIVACIDAD' | 'ARMANDO' | 'CONFIRMAR';
@@ -185,7 +186,8 @@ export function partirMensaje(
  * en negrita y mayúsculas, y sin los platos agotados (no se pueden pedir y
  * alargan la lista). El número de cada plato es su posición en la carta
  * completa, así no cambia si otro plato se agota mientras el comensal elige
- * (por eso puede haber saltos: 1, 2, 4).
+ * (por eso puede haber saltos: 1, 2, 4). Cada plato lleva el emoji que le
+ * corresponde, si hay uno (BL-631).
  */
 export function textoCarta(carta: CartaParaElBot): string[] {
   const lineas = [
@@ -201,8 +203,10 @@ export function textoCarta(carta: CartaParaElBot): string[] {
       categoria = item.categoria;
       lineas.push('', `*${categoria.toLocaleUpperCase('es-UY')}*`);
     }
+    const emoji = emojiDelPlato(item.nombre, item.categoria);
+    const nombre = emoji ? `${emoji} ${item.nombre}` : item.nombre;
     lineas.push(
-      `${indice + 1}. ${item.nombre} · ${formatearPesos(centesimos(item.precio))}`,
+      `${indice + 1}. ${nombre} · ${formatearPesos(centesimos(item.precio))}`,
     );
   });
   if (!hayDisponibles) {
