@@ -38,7 +38,7 @@
     "concurrently": "8.2.2",
     "husky": "9.1.7",
     "jest-junit": "^17.0.0",
-    "nodemailer": "^10.6.5",
+    "nodemailer": "^10.6.7",
     "tmp": "^0.2.7"
   },
   "overrides": {
